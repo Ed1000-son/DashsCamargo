@@ -1,0 +1,176 @@
+services:
+  # Camargo Dash — ambiente técnico de homologação.
+  #
+  # Implantação: Portainer > Stacks > Add stack > Web editor.
+  # Nome sugerido da stack: camargo-dash-hml
+  #
+  # A imagem da aplicação deve ser construída previamente
+  # no mesmo Docker Engine gerenciado pelo Portainer.
+  #
+  # Não usar dados reais antes de implementar autenticação
+  # e separar as credenciais administrativas das da aplicação.
+
+  services:
+    db:
+      image: ${POSTGRES_IMAGE:-postgres:18}
+      restart: unless-stopped
+
+      environment:
+        POSTGRES_DB: ${POSTGRES_DB:?Defina POSTGRES_DB}
+        POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER}
+        POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+        TZ: ${TZ:-America/Sao_Paulo}
+
+      volumes:
+        # Caminho da imagem oficial PostgreSQL 18.
+        - pgdata:/var/lib/postgresql
+
+      shm_size: 128mb
+
+      networks:
+        - db_net
+
+      healthcheck:
+        test:
+          - CMD-SHELL
+          - >-
+            pg_isready
+            -h 127.0.0.1
+            -U "$${POSTGRES_USER}"
+            -d "$${POSTGRES_DB}"
+        interval: 10s
+        timeout: 5s
+        retries: 10
+        start_period: 30s
+
+      logging:
+        driver: json-file
+        options:
+          max-size: "10m"
+          max-file: "3"
+
+    app:
+      image: ${APP_IMAGE:-camargo-dash:0.1.0}
+      pull_policy: never
+      restart: unless-stopped
+
+      depends_on:
+        db:
+          condition: service_healthy
+
+      environment:
+        # Nesta homologação, a mesma credencial aplica migrations
+        # e conecta a aplicação. Separar antes do uso operacional.
+        DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
+
+        FORWARDED_ALLOW_IPS: ${NGINX_IP:?Defina NGINX_IP}
+
+        SECRET_KEY: ${APP_SECRET_KEY:?Defina APP_SECRET_KEY}
+        UPLOAD_DIR: /data/uploads
+        MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+        TZ: ${TZ:-America/Sao_Paulo}
+
+        # A rotina de criação do administrador ainda não existe.
+        # Estas variáveis ficam reservadas para sua implementação.
+        ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+        ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+
+      volumes:
+        - uploads:/data/uploads
+
+      ports:
+        # Endereço local do HOST DOCKER, não o endereço do Nginx.
+        - "${APP_BIND_IP:?Defina APP_BIND_IP}:${APP_PORT:-8088}:8000"
+
+      mem_limit: 1g
+
+      security_opt:
+        - no-new-privileges:true
+
+      cap_drop:
+        - ALL
+
+      networks:
+        - db_net
+        - web_net
+
+      healthcheck:
+        test:
+          - CMD
+          - python
+          - -c
+          - >-
+            import urllib.request;
+            urllib.request.urlopen(
+            'http://127.0.0.1:8000/healthz',
+            timeout=5).close()
+        interval: 30s
+        timeout: 10s
+        retries: 3
+        start_period: 60s
+
+      logging:
+        driver: json-file
+        options:
+          max-size: "10m"
+          max-file: "3"
+
+    backup:
+      # Validar a disponibilidade da tag antes da implantação.
+      image: ${BACKUP_IMAGE:-prodrigestivill/postgres-backup-local:18-alpine}
+      restart: unless-stopped
+
+      user: "postgres:postgres"
+
+      depends_on:
+        db:
+          condition: service_healthy
+
+      environment:
+        POSTGRES_HOST: db
+        POSTGRES_PORT: "5432"
+        POSTGRES_DB: ${POSTGRES_DB}
+        POSTGRES_USER: ${POSTGRES_USER}
+        POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+        SCHEDULE: "@daily"
+
+        # Evita dump automático antes da primeira migration.
+        # Depois da subida, executar e testar um backup manual.
+        BACKUP_ON_START: "FALSE"
+
+        BACKUP_KEEP_DAYS: "14"
+        BACKUP_KEEP_WEEKS: "4"
+        BACKUP_KEEP_MONTHS: "6"
+
+        TZ: ${TZ:-America/Sao_Paulo}
+
+      volumes:
+        - type: bind
+          source: ${BACKUP_DIR:?Defina BACKUP_DIR}
+          target: /backups
+          bind:
+            create_host_path: false
+
+      networks:
+        - db_net
+
+      security_opt:
+        - no-new-privileges:true
+
+      logging:
+        driver: json-file
+        options:
+          max-size: "10m"
+          max-file: "3"
+
+  volumes:
+    pgdata:
+    uploads:
+
+  networks:
+    db_net:
+      internal: true
+
+    web_net:
+      driver: bridge
