@@ -7,7 +7,10 @@ from sqlalchemy import engine_from_config, pool
 
 config = context.config
 
-if config.config_file_name is not None:
+if (
+    config.config_file_name is not None
+    and config.file_config.has_section("loggers")
+):
     fileConfig(config.config_file_name)
 
 
@@ -18,8 +21,12 @@ if not database_url:
         "A variável de ambiente DATABASE_URL não foi definida."
     )
 
-config.set_main_option("sqlalchemy.url", database_url)
-
+# ConfigParser interpreta "%" como interpolação.
+# O escape preserva URLs que tenham caracteres percent-encoded.
+config.set_main_option(
+    "sqlalchemy.url",
+    database_url.replace("%", "%%"),
+)
 # Não estamos usando autogenerate nesta primeira versão.
 # As migrations serão escritas manualmente. aqui mexi apenas pra comitar
 target_metadata = None
