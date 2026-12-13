@@ -5,7 +5,7 @@
   #
   # A imagem da aplicação deve ser construída previamente
   # no mesmo Docker Engine gerenciado pelo Portainer.
-  #
+  #.
   # Não usar dados reais antes de implementar autenticação
   # e separar as credenciais administrativas das da aplicação.
 
