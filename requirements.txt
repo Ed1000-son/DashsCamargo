@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+sqlalchemy>=2.0
+psycopg[binary]
+alembic
+pwdlib[argon2]
+jinja2
+python-multipart
+openpyxl

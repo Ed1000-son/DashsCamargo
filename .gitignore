@@ -1,0 +1,19 @@
+# Ambiente local
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# IDE
+.idea/
+
+# Segredos e dados
+.env
+*.env.local
+backups/
+data/
+*.xlsx
+*.csv
+
+# Logs
+*.log
