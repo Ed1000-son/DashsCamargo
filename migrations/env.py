@@ -21,7 +21,7 @@ if not database_url:
 config.set_main_option("sqlalchemy.url", database_url)
 
 # Não estamos usando autogenerate nesta primeira versão.
-# As migrations serão escritas manualmente.
+# As migrations serão escritas manualmente. aqui mexi apenas pra comitar
 target_metadata = None
 
 
