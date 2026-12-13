@@ -10,7 +10,7 @@ from typing import Sequence, Union
 from alembic import op
 
 
-# revision identifiers, used by Alembic.
+# revision identifiers, used by Alembic. teste de fogo
 revision: str = "171755bfab65"
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
